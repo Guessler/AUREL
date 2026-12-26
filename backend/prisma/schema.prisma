@@ -1,0 +1,159 @@
+// use prisma-8
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model Admin {
+  id           String   @id @onCreate(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime @default(now()) @onCreate(now())
+  updatedAt    DateTime @onCreate(now()) @onUpdate(now())
+}
+
+model ServiceCategory {
+  id          String    @id @onCreate(uuid())
+  name        String
+  slug        String    @unique
+  description String?
+  imageUrl    String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @onCreate(now())
+  updatedAt   DateTime  @onCreate(now()) @onUpdate(now())
+  services    Service[]
+}
+
+model Service {
+  id              String          @id @onCreate(uuid())
+  categoryId      String
+  category        ServiceCategory @relation(fields: [categoryId], references: [id])
+  name            String
+  slug            String          @unique
+  description     String
+  price           Decimal
+  durationMinutes Int
+  imageUrl        String?
+  isActive        Boolean         @default(true)
+  sortOrder       Int             @default(0)
+  createdAt       DateTime        @default(now()) @onCreate(now())
+  updatedAt       DateTime        @onCreate(now()) @onUpdate(now())
+  staffServices   StaffService[]
+  bookings        Booking[]
+}
+
+model Staff {
+  id              String         @id @onCreate(uuid())
+  name            String
+  position        String
+  description     String?
+  photoUrl        String?
+  experienceYears Int            @default(0)
+  isActive        Boolean        @default(true)
+  sortOrder       Int            @default(0)
+  createdAt       DateTime       @default(now()) @onCreate(now())
+  updatedAt       DateTime       @onCreate(now()) @onUpdate(now())
+  staffServices   StaffService[]
+  workingHours    WorkingHour[]
+  staffBreaks     StaffBreak[]
+  bookings        Booking[]
+}
+
+model StaffService {
+  staffId   String
+  staff     Staff   @relation(fields: [staffId], references: [id])
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id])
+
+  @@id([staffId, serviceId])
+}
+
+model WorkingHour {
+  id        String   @id @onCreate(uuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id])
+  dayOfWeek Int
+  startTime Time
+  endTime   Time
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @onCreate(now()) @onUpdate(now())
+
+  @@unique([staffId, dayOfWeek])
+  @@check(expression: sql`"dayOfWeek" BETWEEN 0 AND 6`, name: "working_hour_day_of_week")
+  @@check(expression: sql`"endTime" > "startTime"`, name: "working_hour_time_range")
+}
+
+model StaffBreak {
+  id        String   @id @onCreate(uuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id])
+  dayOfWeek Int
+  startTime Time
+  endTime   Time
+  createdAt DateTime @default(now()) @onCreate(now())
+  updatedAt DateTime @onCreate(now()) @onUpdate(now())
+
+  @@unique([staffId, dayOfWeek, startTime])
+  @@check(expression: sql`"dayOfWeek" BETWEEN 0 AND 6`, name: "staff_break_day_of_week")
+  @@check(expression: sql`"endTime" > "startTime"`, name: "staff_break_time_range")
+}
+
+enum BookingStatus {
+  @@type("pg/text@1")
+  PENDING = "PENDING"
+  CONFIRMED = "CONFIRMED"
+  COMPLETED = "COMPLETED"
+  CANCELLED = "CANCELLED"
+}
+
+model Booking {
+  id          String        @id @onCreate(uuid())
+  staffId     String
+  staff       Staff         @relation(fields: [staffId], references: [id])
+  serviceId   String
+  service     Service       @relation(fields: [serviceId], references: [id])
+  clientName  String
+  clientPhone String
+  startAt     DateTime
+  endAt       DateTime
+  // Снимок цены услуги на момент бронирования
+  price       Decimal
+  status      BookingStatus @default(PENDING)
+  comment     String?
+  createdAt   DateTime      @default(now()) @onCreate(now())
+  updatedAt   DateTime      @onCreate(now()) @onUpdate(now())
+
+  @@index([staffId])
+  @@index([startAt])
+  @@index([status])
+  @@check(expression: sql`"endAt" > "startAt"`, name: "booking_time_range")
+  @@check(expression: sql`"price" >= 0`, name: "booking_price_non_negative")
+}
+
+model Review {
+  id          String   @id @onCreate(uuid())
+  authorName  String
+  text        String
+  rating      Int
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now()) @onCreate(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  @@index([isPublished])
+  @@index([createdAt])
+  @@check(expression: sql`"rating" >= 1 AND "rating" <= 5`, name: "review_rating_range")
+}
+
+model GalleryImage {
+  id          String   @id @onCreate(uuid())
+  imageUrl    String
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @onCreate(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  @@index([isActive, sortOrder])
+}
